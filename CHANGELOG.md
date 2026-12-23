@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Dev dependencies only** (johnhenry/acp-query#22): `happy-dom` `^20.11.1` ->
+  `^21.0.4` (GHSA-834v-8h66-3h79, GHSA-c8p4-j97h-3vg8) and a lockfile-only
+  `semver` 7.8.5 -> 7.8.6 (GHSA-rfgr-cjwv-66j6). Nothing changes for consumers.
+
 ## 0.1.0
 
 - **Browser transport** (johnhenry/acp-query#19): `AcpQuery` runs a session over the
