@@ -46,12 +46,12 @@ describe("instrumentAcpStream", () => {
     const out = wire(hub).filter((e) => e.dir === "out");
     const inn = wire(hub).filter((e) => e.dir === "in");
     // Outgoing requests carry method + id…
-    expect(out.map((e) => e.method)).toEqual(["session/new", "session/prompt"]);
+    expect(out.map((e) => e.method)).toEqual(["initialize", "session/new", "session/prompt"]);
     for (const e of out) expect(e.id).toBeDefined();
-    // …incoming: the session/update notification (method, no id) and the two
+    // …incoming: the session/update notification (method, no id) and the three
     // responses (id, no method).
     expect(inn.filter((e) => e.method === "session/update")).toHaveLength(1);
-    expect(inn.filter((e) => e.method === undefined && e.id !== undefined)).toHaveLength(2);
+    expect(inn.filter((e) => e.method === undefined && e.id !== undefined)).toHaveLength(3);
     // The tap is transparent: the turn folded normally.
     expect(q.session(sid)!.messageText).toBe("over the wire");
     await q.close();

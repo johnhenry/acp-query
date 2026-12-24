@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- **Peer dependency change** (johnhenry/acp-query#24): `@agentclientprotocol/sdk`
+  `1.3.0` -> `2.16.0`, still pinned exactly. Install that version alongside this
+  release. ACP wire protocol v1 is unchanged. If you use the SDK directly, note that
+  2.x removed its legacy connection classes and moved unstable v1 features to
+  `@agentclientprotocol/sdk/unstable`.
+- **`initialize` is now sent for you** (johnhenry/acp-query#24). SDK 2.x agents reject
+  every other request until `initialize` succeeds, so `newSession()`,
+  `listSessions()`, `loadSession()` and `prompt()` send it first, once per connection,
+  advertising exactly `clientCapabilities()`. Callers that never called `initialize()`
+  now send one more request and need an agent that answers it, as ACP requires.
+  Calling `initialize()` still works and returns the response; calling it again returns
+  the same response instead of sending it again. A failed `initialize` is retried by the
+  next call, and a new connection starts over.
+- **`status` turns `ready` when `initialize` succeeds**, not when the first session
+  request does (johnhenry/acp-query#24).
+- **`cancel()` right after the first `prompt()`** waits for that `initialize`, so
+  `session/cancel` still reaches the agent after the prompt.
+- **Fixed:** a `listSessions()` made before `connect()` kept failing with "connect() first"
+  after connecting, because the failed read stayed cached as in flight.
 - **Docs only** (johnhenry/acp-query#5): `README.md` and `AGENTS.md` now call the
   upstream ACP v2 schema a beta (beta.9 as of 2026-12), not an alpha. acp-query
   still supports wire protocol v1 only.

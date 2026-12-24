@@ -36,6 +36,16 @@ describe("ACP over WebSocket", () => {
     await q.close();
   });
 
+  it("sends initialize itself when the caller goes straight to newSession()", async () => {
+    companion = await startCompanion(agent);
+    const q = new AcpQuery();
+    q.connect(createWebSocketStream(companion.wsUrl()));
+    const sid = await q.newSession("/workspace");
+    await q.prompt(sid, "no handshake call");
+    expect(q.session(sid)!.messageText).toBe("you said: no handshake call");
+    await q.close();
+  });
+
   it("routes a permission request through the broker over the socket", async () => {
     companion = await startCompanion(() =>
       mockAcpAgent({
@@ -98,6 +108,16 @@ describe("ACP over Streamable HTTP", () => {
     const sid = await q.newSession("/workspace");
     await q.prompt(sid, "over http");
     expect(q.session(sid)!.messageText).toBe("you said: over http");
+    await q.close();
+  });
+
+  it("sends initialize itself when the caller goes straight to newSession()", async () => {
+    companion = await startCompanion(agent);
+    const q = new AcpQuery();
+    q.connect(createHttpStream(companion.url));
+    const sid = await q.newSession("/workspace");
+    await q.prompt(sid, "no handshake call");
+    expect(q.session(sid)!.messageText).toBe("you said: no handshake call");
     await q.close();
   });
 });

@@ -284,14 +284,15 @@ export class AcpQuery {
   readonly interactions?: InteractionBroker<PermissionDecision>;
   /**
    * Per-peer connectivity (peer = the `connect()` label). Lifecycle:
-   * "connecting" on connect(), "ready" after the first successful request
-   * over the connection, "closed" on close() or when the connection dies.
+   * "connecting" on connect(), "ready" once `initialize` succeeds (sent by the
+   * first call that needs it), "closed" on close() or when the connection dies.
    */
   readonly status: StatusStore;
   readonly app: ClientApp;
   private conn?: ClientConnection;
   private agentName = "agent";
-  private connReady = false;
+  /** The current connection's `initialize`, in flight or answered. */
+  private handshake?: Promise<InitializeResponse>;
   private devtools?: DevtoolsSink<AcpDevtoolsEvent>;
   private fs?: AcpFsHandlers;
   private terminal?: AcpTerminalHandlers;
@@ -431,18 +432,47 @@ export class AcpQuery {
   }
 
   /**
-   * Send `initialize`, advertising `clientCapabilities()`. Optional — the
-   * mock agent doesn't require it — but real agents gate fs/terminal requests
-   * on the capabilities advertised here, so call it before `newSession()`
-   * when capabilities are configured.
+   * Send `initialize`, advertising `clientCapabilities()`, and return the
+   * agent's response. ACP requires it before any other request, so
+   * `newSession()`, `listSessions()`, `loadSession()` and `prompt()` send it
+   * themselves when it hasn't been sent yet. Call it directly to read the
+   * agent's capabilities or to surface a connection error early.
+   *
+   * Sent once per connection: concurrent and later calls share the same
+   * response. A failed attempt is not kept, so the next call sends it again.
    */
   async initialize(): Promise<InitializeResponse> {
-    const res = await this.agent.request("initialize", {
+    const conn = this.connection;
+    if (!this.handshake) {
+      const attempt = this.sendInitialize(conn);
+      this.handshake = attempt;
+      // Registered before any caller awaits it, so a failure is already
+      // forgotten by the time callers see the rejection.
+      attempt.catch(() => {
+        if (this.handshake === attempt) this.handshake = undefined;
+      });
+    }
+    return this.handshake;
+  }
+
+  private async sendInitialize(conn: ClientConnection): Promise<InitializeResponse> {
+    const res = await conn.agent.request("initialize", {
       protocolVersion: PROTOCOL_VERSION,
       clientCapabilities: this.clientCapabilities(),
     });
-    this.markReady();
+    if (this.conn === conn) this.setStatus("ready");
     return res;
+  }
+
+  /**
+   * The current connection's agent, after its `initialize` has succeeded. The
+   * connection is captured up front, so a request that was waiting when the
+   * connection was replaced fails instead of reaching the new, uninitialized one.
+   */
+  private async initializedAgent(): Promise<ClientConnection["agent"]> {
+    const conn = this.connection;
+    await this.initialize();
+    return conn.agent;
   }
 
   /**
@@ -463,10 +493,10 @@ export class AcpQuery {
     const conn = this.app.connect(agentOrStream as never);
     this.conn = conn;
     this.agentName = opts.name ?? "agent";
-    this.connReady = false;
-    // connect() is synchronous and performs no I/O (the SDK sends nothing
-    // until the first request), so "connecting" is the honest state here;
-    // "ready" is set by the first successful request over this connection.
+    this.handshake = undefined;
+    // connect() is synchronous and performs no I/O (nothing is sent until the
+    // first request), so "connecting" is the honest state here; "ready" is set
+    // when `initialize` succeeds over this connection.
     this.setStatus("connecting");
     // If the connection dies out from under us, allow a fresh connect().
     const clear = () => {
@@ -494,26 +524,18 @@ export class AcpQuery {
     this.devtools?.emit({ type: "acp:status", peer: this.agentName, state });
   }
 
-  /** First successful request over the current connection ⇒ peer is "ready". */
-  private markReady(): void {
-    if (this.conn && !this.connReady) {
-      this.connReady = true;
-      this.setStatus("ready");
-    }
-  }
-
-  private get agent() {
+  private get connection(): ClientConnection {
     if (!this.conn) throw new Error("AcpQuery: connect() first");
-    return this.conn.agent;
+    return this.conn;
   }
 
   // ── sessions & prompting ───────────────────────────────────────────────────
   /** Start a session; its state becomes observable immediately. */
   async newSession(cwd = "/"): Promise<string> {
-    const res = (await this.agent.request("session/new", { cwd, mcpServers: [] })) as {
+    const agent = await this.initializedAgent();
+    const res = (await agent.request("session/new", { cwd, mcpServers: [] })) as {
       sessionId: string;
     };
-    this.markReady();
     this.write(this.ensureState(res.sessionId));
     // Membership changed: every cached session/list read is now suspect.
     this.cache.invalidateTags([sessionsTag]);
@@ -542,15 +564,15 @@ export class AcpQuery {
       try {
         const sessions: SessionInfo[] = [];
         let cursor: string | null | undefined;
+        const agent = await this.initializedAgent();
         do {
-          const res: ListSessionsResponse = await this.agent.request("session/list", {
+          const res: ListSessionsResponse = await agent.request("session/list", {
             ...(opts.cwd !== undefined ? { cwd: opts.cwd } : {}),
             ...(cursor ? { cursor } : {}),
           });
           sessions.push(...res.sessions);
           cursor = res.nextCursor;
         } while (cursor);
-        this.markReady();
         this.cache.write(key, sessions, { tags: [sessionsTag], staleTime: this.listStaleTime });
         return sessions;
       } catch (err) {
@@ -581,8 +603,8 @@ export class AcpQuery {
    */
   async loadSession(sessionId: string, cwd = "/"): Promise<SessionState> {
     this.write({ sessionId, messageText: "", toolCalls: {}, updates: [] });
-    const res = await this.agent.request("session/load", { sessionId, cwd, mcpServers: [] });
-    this.markReady();
+    const agent = await this.initializedAgent();
+    const res = await agent.request("session/load", { sessionId, cwd, mcpServers: [] });
     const state = this.ensureState(sessionId);
     const modeId = res?.modes?.currentModeId;
     if (typeof modeId === "string" && modeId) state.currentMode = modeId;
@@ -603,11 +625,11 @@ export class AcpQuery {
    */
   async prompt(sessionId: string, text: string): Promise<string> {
     this.devtools?.emit({ type: "acp:turn-start", sessionId });
-    const res = (await this.agent.request("session/prompt", {
+    const agent = await this.initializedAgent();
+    const res = (await agent.request("session/prompt", {
       sessionId,
       prompt: [{ type: "text", text }],
     })) as { stopReason: string };
-    this.markReady();
     this.devtools?.emit({ type: "acp:turn-end", sessionId, stopReason: res.stopReason });
     // Fold-style read-modify-write with NO awaits between read and write:
     // ensureState() clones the *latest* snapshot (any session/update folds
@@ -631,7 +653,11 @@ export class AcpQuery {
    * decision (audited as denied, reason "session/cancel").
    */
   async cancel(sessionId: string): Promise<void> {
-    await this.agent.notify("session/cancel", { sessionId });
+    const conn = this.connection;
+    // A prompt() called just before this may still be waiting for `initialize`.
+    // Wait the same way so `session/cancel` is sent after it, not before.
+    if (this.handshake) await this.initializedAgent().catch(() => {});
+    await conn.agent.notify("session/cancel", { sessionId });
     this.devtools?.emit({ type: "acp:cancel", sessionId });
     if (this.interactions) {
       for (const pending of this.interactions.list()) {

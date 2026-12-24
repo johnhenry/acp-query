@@ -181,11 +181,12 @@ suggests:
 
 - **`connecting`** — set synchronously inside `connect()`. The SDK's
   `connect()` performs no I/O and no handshake (nothing goes over the wire
-  until the first request; acp-query doesn't send `initialize` itself), so a
+  until the first request, which acp-query precedes with `initialize`), so a
   just-connected peer is *unverified*: "connecting" is the honest state even
   for an in-process agent.
-- **`ready`** — set when the **first request over the connection resolves**
-  (`session/new` or `session/prompt`). That is the earliest signal that the
+- **`ready`** — set when **`initialize` resolves**. ACP requires it before any
+  other request, so acp-query sends it once per connection, on first use, unless
+  the app already called `initialize()`. That is the earliest signal that the
   peer end is genuinely answering; anything earlier would be reporting hope,
   not observation.
 - **`closed`** — set by `close()`, and *also* when the connection dies out
@@ -255,7 +256,7 @@ Concretely:
   *your* callbacks (in-memory fakes in the tests and examples; `node:fs` or a
   browser shim in a real client) and does exactly two things with them: route
   the agent's schema-validated requests in, and advertise the corresponding
-  capability flags in `initialize()`.
+  capability flags in `initialize`.
 - Capability advertising is *derived*, never asserted: per-callback `fs`
   flags; `terminal: true` only when the full five-method group is supplied
   (the spec's `terminal` capability means "all `terminal/*` methods").
