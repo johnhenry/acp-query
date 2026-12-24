@@ -52,9 +52,10 @@ import, in that order; match it locally.
   broker before your callback runs — reads are never gated. acp-query ships
   no filesystem or process backend; do not assume any path/command
   validation exists unless your own callback does it.
-- **ACP wire protocol v2 is deliberately unsupported.** A `schema-v2.0.0-alpha`
-  is in flight upstream with breaking renames; this repo pins wire v1 only
-  and tracks v2 readiness in [#5](https://github.com/johnhenry/acp-query/issues/5).
+- **ACP wire protocol v2 is deliberately unsupported.** A `schema-v2.0.0`
+  beta (beta.9 as of 2026-12) is in flight upstream with breaking renames;
+  this repo pins wire v1 only and tracks v2 readiness in
+  [#5](https://github.com/johnhenry/acp-query/issues/5).
   Do not add v2-shaped fields or types speculatively — wait for #5.
 
 ## Definition of done
