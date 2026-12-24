@@ -33,7 +33,7 @@ import, in that order; match it locally.
 
 ## Repo-specific gotchas
 
-- **`@agentclientprotocol/sdk` is pinned to the exact string `1.3.0`, not a
+- **`@agentclientprotocol/sdk` is pinned to the exact string `2.16.0`, not a
   caret range, in `dependencies`/`peerDependencies` AND the `devDependencies`
   dev pin.** All three must move together. The SDK's own semver is
   independent of ACP's wire protocol version — bumping the pin does not by

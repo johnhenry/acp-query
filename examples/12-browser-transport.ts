@@ -18,7 +18,7 @@ const companion = await startCompanion(
 
 const q = new AcpQuery();
 q.connect(createWebSocketStream(companion.wsUrl("demo-token")), { name: "remote" });
-await q.initialize(); // the transport requires `initialize` as the FIRST message
+await q.initialize(); // optional: a refused token fails here, not in newSession()
 const sid = await q.newSession("/workspace");
 const stop = await q.prompt(sid, "hello over a socket");
 console.log("stopReason:", stop);

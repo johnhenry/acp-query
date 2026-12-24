@@ -74,9 +74,9 @@ acp-query supports **ACP wire protocol v1 only**. v2 (schema beta, beta.9 as
 of 2026-12) is explicitly out of scope until it stabilizes — tracked in
 [#5](https://github.com/johnhenry/acp-query/issues/5).
 
-- Built on **[`@agentclientprotocol/sdk@1.3.0`](https://github.com/agentclientprotocol/typescript-sdk)**,
+- Built on **[`@agentclientprotocol/sdk@2.16.0`](https://github.com/agentclientprotocol/typescript-sdk)**,
   pinned exactly (both `dependencies`/`peerDependencies` and the dev pin) —
-  not a caret range. The SDK's own semver (`1.3.0`) is independent of ACP's
+  not a caret range. The SDK's own semver (`2.16.0`) is independent of ACP's
   wire protocol version; acp-query tracks the SDK version, and the SDK reports
   `PROTOCOL_VERSION = 1`.
 - The SDK package was renamed from `@zed-industries/agent-client-protocol`
@@ -108,7 +108,7 @@ Cancellation honors the ACP contract end to end: `cancel(sessionId)` sends
 with `{outcome: "cancelled"}`, so blocked turns finish with
 `stopReason: "cancelled"` instead of hanging.
 
-Status: **pre-1.0**, on `@agentclientprotocol/sdk@1.3.0`
+Status: **pre-1.0**, on `@agentclientprotocol/sdk@2.16.0`
 pinned, wire protocol v1 — see `package.json` for the current published version
 rather than trusting a number in prose, which drifts.
 

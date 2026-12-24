@@ -66,6 +66,12 @@ await q.close();
   connection at a time: calling `connect()` while connected **throws** — call
   `close()` first. If the connection drops on its own, a fresh `connect()` is
   allowed.
+- `initialize` is sent for you, once per connection, before the first
+  `session/new`, `session/list`, `session/load` or `session/prompt`. Call
+  `await q.initialize()` yourself when you want the agent's response (its
+  capabilities) or want a connection error early; the calls after it reuse that
+  response. If `initialize` fails, the call that needed it rejects with that
+  error and the next call tries again.
 - `ConnectOptions.name` labels the agent as the broker's `peer` — it is what
   policy callbacks, `broker.list()[n].peer`, and audit entries see. Default `"agent"`.
 - `close()` closes the connection and **awaits full shutdown** (`conn.closed`).
@@ -193,9 +199,9 @@ aggregate acp-query's peer alongside other adapters'.
 Lifecycle: **`connecting`** when `connect()` is called (the SDK's `connect()`
 is synchronous and performs no I/O — nothing goes over the wire until the
 first request, so "connecting" is the honest state at that point);
-**`ready`** after the first successful request over the connection
-(`newSession()` or `prompt()` resolving — the earliest reliable signal that
-the peer is actually answering); **`closed`** on `close()` *and* when the
+**`ready`** when `initialize` succeeds over the connection, whether you called
+it or the first request sent it (the earliest reliable signal that the peer is
+actually answering); **`closed`** on `close()` *and* when the
 connection dies out from under us; a reconnect walks
 `connecting → ready` again.
 
@@ -245,7 +251,7 @@ const q = new AcpQuery({
 });
 
 q.clientCapabilities();  // {fs: {readTextFile: true, writeTextFile: true}, terminal: true}
-await q.initialize();    // sends `initialize` advertising exactly those capabilities
+await q.initialize();    // optional: `initialize`, advertising exactly those capabilities, is sent on first use
 ```
 
 - **Method shapes are the SDK's own** (`ReadTextFileRequest` →
@@ -254,8 +260,8 @@ await q.initialize();    // sends `initialize` advertising exactly those capabil
   `writeTextFile` / `release` / `kill` may return `void` (acp-query answers `{}`).
 - **`clientCapabilities()`** derives the `ClientCapabilities` object from
   config: per-callback `fs` flags, `terminal: true` only with the full group.
-  **`initialize()`** sends it (with `PROTOCOL_VERSION`); real agents gate their
-  fs/terminal usage on this, so call it before `newSession()`.
+  **`initialize()`** sends it (with `PROTOCOL_VERSION`), and so does the first
+  request if you haven't; real agents gate their fs/terminal usage on it.
 - **`gateWrites: true`** routes the write side — `fs/write_text_file` and
   `terminal/create` — through the `interactions` broker before your callback
   runs: policy first (types `"fs"` / `"terminal"`, payload
@@ -474,17 +480,16 @@ import { createHttpStream } from "@agentclientprotocol/sdk/experimental/http-cli
 const q = new AcpQuery();
 q.connect(createWebSocketStream("wss://host.example/acp?token=...")); // text frames, one JSON-RPC message each
 // or, where WebSocket is blocked by a proxy: q.connect(createHttpStream("https://host.example/acp"));
-await q.initialize();            // REQUIRED first: both transports reject any other first message
 const sid = await q.newSession("/workspace");
 await q.prompt(sid, "hello");
 ```
 
 Rules that bit us while testing, worth knowing before you ship:
 
-- **`initialize()` must be the first message.** Over stdio the order is loose; both
-  browser transports refuse anything else first (`First ACP WebSocket message must
-  be initialize`), and the connection closes. Call `q.initialize()` right after
-  `connect()`.
+- **`initialize` must be the first message**, on every transport. acp-query sends it
+  before your first request, so nothing is needed here. Calling `q.initialize()` right
+  after `connect()` is still useful: a refused token or an unreachable host fails there
+  instead of in your first `newSession()`.
 - **Auth.** A browser `WebSocket` cannot set headers (the SDK's `headers` option
   only applies to Node `ws`). Put a short-lived token in the URL or a subprotocol,
   or rely on a cookie, and verify it at the HTTP upgrade, before the agent is
@@ -499,9 +504,9 @@ Rules that bit us while testing, worth knowing before you ship:
   routing each connection to an `AgentApp` or an `ndJsonStream` bridge to the child.
   `test/support/wsCompanion.ts` is a complete ~50-line example with token and Origin checks.
 - **Reconnect.** The SDK does not replay in-flight messages. After a drop, make a
-  new stream, `initialize()`, and `loadSession()` (see Sessions) to rebuild state.
+  new stream, `connect()` it, and `loadSession()` (see Sessions) to rebuild state.
 - The SDK marks these entry points `experimental`; the SDK is pinned exactly
-  (`1.3.0`), so they cannot shift under you without a deliberate bump.
+  (`2.16.0`), so they cannot shift under you without a deliberate bump.
 
 `instrumentAcpStream(stream, hub)` wraps either transport unchanged for a wire log.
 
