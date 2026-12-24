@@ -70,8 +70,8 @@ Previously published as `@johnhenry/acpq`; the version line restarted at
 
 ## Supported protocol versions
 
-acp-query supports **ACP wire protocol v1 only**. v2 (schema alpha as of this
-writing) is explicitly out of scope until it stabilizes — tracked in
+acp-query supports **ACP wire protocol v1 only**. v2 (schema beta, beta.9 as
+of 2026-12) is explicitly out of scope until it stabilizes — tracked in
 [#5](https://github.com/johnhenry/acp-query/issues/5).
 
 - Built on **[`@agentclientprotocol/sdk@1.3.0`](https://github.com/agentclientprotocol/typescript-sdk)**,
@@ -83,9 +83,9 @@ writing) is explicitly out of scope until it stabilizes — tracked in
   (now deprecated on npm) to `@agentclientprotocol/sdk` as governance moved
   out of Zed Industries into its own `agentclientprotocol` org. acp-query depends
   on the new package only.
-- A `schema-v2.0.0-alpha` is in flight upstream with known breaking renames
-  (semantic string types, diff patch → text, a terminal surface, `cancelled`
-  variants). acp-query deliberately does **not** track or support it — issue #5
+- A `schema-v2.0.0` beta (beta.9 as of 2026-12) is in flight upstream with
+  known breaking renames (semantic string types, diff patch → text, a terminal
+  surface, `cancelled` variants). acp-query deliberately does **not** track or support it — issue #5
   stays open, watching for v2 to stabilize before any work starts.
 
 ## Docs & examples
