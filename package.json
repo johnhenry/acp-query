@@ -54,7 +54,7 @@
     "example:12": "tsx examples/12-browser-transport.ts"
   },
   "dependencies": {
-    "@johnhenry/agent-query-core": "0.1.0"
+    "@johnhenry/agent-query-core": "^0.3.0"
   },
   "peerDependencies": {
     "@agentclientprotocol/sdk": "2.16.0",

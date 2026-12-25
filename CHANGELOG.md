@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **`@johnhenry/agent-query-core` `0.1.0` -> `^0.3.0`** (johnhenry/acp-query#27), a
+  range instead of an exact pin. acp-query now shares one copy of the core with
+  a2a-query, mcp-query and your own code, so one `InteractionBroker` or `DevtoolsHub`
+  can serve all of them. No API or behaviour change in acp-query.
 - **Peer dependency change** (johnhenry/acp-query#24): `@agentclientprotocol/sdk`
   `1.3.0` -> `2.16.0`, still pinned exactly. Install that version alongside this
   release. ACP wire protocol v1 is unchanged. If you use the SDK directly, note that
