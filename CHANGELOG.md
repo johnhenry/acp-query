@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - **`@johnhenry/agent-query-core` `0.1.0` -> `^0.3.0`** (johnhenry/acp-query#27), a
   range instead of an exact pin. acp-query now shares one copy of the core with
